@@ -1,0 +1,176 @@
+-- =========================================
+--  BRAINROT LOGO PANEL SYSTEM (ONE SCRIPT)
+-- =========================================
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+-- ===============================
+-- REPLICATED STORAGE SETUP
+-- ===============================
+
+-- Brainrots folder
+local Brainrots = ReplicatedStorage:FindFirstChild("Brainrots")
+if not Brainrots then
+	Brainrots = Instance.new("Folder")
+	Brainrots.Name = "Brainrots"
+	Brainrots.Parent = ReplicatedStorage
+end
+
+-- RemoteEvents
+local SpawnEvent = ReplicatedStorage:FindFirstChild("SpawnBrainrot")
+if not SpawnEvent then
+	SpawnEvent = Instance.new("RemoteEvent")
+	SpawnEvent.Name = "SpawnBrainrot"
+	SpawnEvent.Parent = ReplicatedStorage
+end
+
+local AnimEvent = ReplicatedStorage:FindFirstChild("PlayBrainrotAnimation")
+if not AnimEvent then
+	AnimEvent = Instance.new("RemoteEvent")
+	AnimEvent.Name = "PlayBrainrotAnimation"
+	AnimEvent.Parent = ReplicatedStorage
+end
+
+-- ===============================
+-- SERVER LOGIC
+-- ===============================
+
+local currentBrainrot
+local SPAWN_CFRAME = CFrame.new(0, 5, -18)
+
+SpawnEvent.OnServerEvent:Connect(function(player, brainrotName)
+	if currentBrainrot then
+		currentBrainrot:Destroy()
+	end
+
+	local model = Brainrots:FindFirstChild(brainrotName)
+	if not model or not model.PrimaryPart then return end
+
+	local clone = model:Clone()
+	clone.Parent = workspace
+	clone:SetPrimaryPartCFrame(SPAWN_CFRAME)
+
+	currentBrainrot = clone
+end)
+
+AnimEvent.OnServerEvent:Connect(function(player, animId)
+	if not currentBrainrot then return end
+
+	local humanoid = currentBrainrot:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return end
+
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+	if not animator then
+		animator = Instance.new("Animator")
+		animator.Parent = humanoid
+	end
+
+	for _, track in pairs(animator:GetPlayingAnimationTracks()) do
+		track:Stop()
+	end
+
+	local anim = Instance.new("Animation")
+	anim.AnimationId = animId
+	animator:LoadAnimation(anim):Play()
+end)
+
+-- ===============================
+-- UI (CLIENT)
+-- ===============================
+
+Players.PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Wait()
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "BrainrotUI"
+	gui.ResetOnSpawn = false
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	-- LOGO BUTTON
+	local logo = Instance.new("ImageButton")
+	logo.Size = UDim2.new(0, 60, 0, 60)
+	logo.Position = UDim2.new(0, 10, 0.5, -30)
+	logo.BackgroundTransparency = 1
+	logo.Image = "rbxassetid://PUT_LOGO_IMAGE_ID_HERE"
+	logo.Parent = gui
+
+	-- PANEL
+	local panel = Instance.new("Frame")
+	panel.Size = UDim2.new(0, 260, 1, 0)
+	panel.Position = UDim2.new(0, -260, 0, 0)
+	panel.BackgroundColor3 = Color3.fromRGB(20,20,20)
+	panel.Visible = true
+	panel.Parent = gui
+
+	local open = false
+
+	-- TOGGLE ANIMATION
+	local function togglePanel()
+		open = not open
+		local goal = {}
+		goal.Position = open and UDim2.new(0, 0, 0, 0) or UDim2.new(0, -260, 0, 0)
+		TweenService:Create(panel, TweenInfo.new(0.25), goal):Play()
+	end
+
+	logo.MouseButton1Click:Connect(togglePanel)
+
+	-- LIST LAYOUT
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0,6)
+	layout.Parent = panel
+
+	-- TITLE
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1,0,0,40)
+	title.Text = "BRAINROT PANEL"
+	title.TextScaled = true
+	title.TextColor3 = Color3.new(1,1,1)
+	title.BackgroundTransparency = 1
+	title.Parent = panel
+
+	-- BRAINROT BUTTONS
+	for _, brainrot in pairs(Brainrots:GetChildren()) do
+		local btn = Instance.new("TextButton")
+		btn.Size = UDim2.new(1,-12,0,34)
+		btn.Text = "  " .. brainrot.Name
+		btn.TextXAlignment = Enum.TextXAlignment.Left
+		btn.BackgroundColor3 = Color3.fromRGB(45,45,45)
+		btn.TextColor3 = Color3.new(1,1,1)
+		btn.Parent = panel
+
+		btn.MouseButton1Click:Connect(function()
+			SpawnEvent:FireServer(brainrot.Name)
+		end)
+	end
+
+	-- SEPARATOR
+	local sep = Instance.new("TextLabel")
+	sep.Size = UDim2.new(1,0,0,30)
+	sep.Text = "ANIMATIONS"
+	sep.TextScaled = true
+	sep.TextColor3 = Color3.fromRGB(200,200,200)
+	sep.BackgroundTransparency = 1
+	sep.Parent = panel
+
+	-- ANIMATION BUTTON HELPER
+	local function animationButton(name, animId)
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.new(1,-12,0,32)
+		b.Text = "  " .. name
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		b.BackgroundColor3 = Color3.fromRGB(65,65,65)
+		b.TextColor3 = Color3.new(1,1,1)
+		b.Parent = panel
+
+		b.MouseButton1Click:Connect(function()
+			AnimEvent:FireServer(animId)
+		end)
+	end
+
+	-- 🔁 CHANGE THESE
+	animationButton("Idle", "rbxassetid://IDLE_ANIM_ID")
+	animationButton("Walk", "rbxassetid://WALK_ANIM_ID")
+	animationButton("Emote", "rbxassetid://EMOTE_ANIM_ID")
+end)
